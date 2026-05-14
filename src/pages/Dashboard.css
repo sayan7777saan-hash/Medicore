@@ -1,0 +1,394 @@
+.dashboard-layout {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--bg-dark);
+}
+
+.dashboard-content {
+  flex: 1;
+  margin-left: 280px; /* Width of sidebar */
+  padding: 2rem 3rem;
+  overflow-y: auto;
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+
+.dashboard-header h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+/* SOS Button */
+.sos-button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--status-danger);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  padding: 0.75rem 1.5rem;
+  border-radius: 50px;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
+}
+
+.sos-button:hover {
+  background: rgba(239, 68, 68, 0.2);
+  box-shadow: var(--glow-danger);
+  transform: scale(1.05);
+}
+
+.sos-button.active {
+  background: var(--status-danger);
+  color: white;
+  animation: pulse-danger 1s infinite;
+}
+
+@keyframes pulse-danger {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+  70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+/* Dashboard Grid System */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 350px;
+  grid-template-rows: auto 1fr;
+  gap: 2rem;
+}
+
+.vitals-section {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 1.5rem;
+}
+
+.vital-card {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.vital-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.vital-icon.teal { color: var(--accent-teal); box-shadow: inset 0 0 20px rgba(0, 242, 254, 0.1); }
+.vital-icon.purple { color: var(--accent-purple); box-shadow: inset 0 0 20px rgba(139, 92, 246, 0.1); }
+.vital-icon.pink { color: var(--accent-pink); box-shadow: inset 0 0 20px rgba(236, 72, 153, 0.1); }
+
+.vital-info h3 {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.25rem;
+}
+
+.vital-value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.vital-value .unit {
+  font-size: 1rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.vital-status.normal { color: var(--status-normal); font-size: 0.85rem; font-weight: 600; margin-top: 0.25rem; }
+
+/* Middle Section */
+.middle-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+/* Health Score Circle */
+.health-score {
+  padding: 2rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.health-score h2 { font-size: 1.25rem; margin-bottom: 1.5rem; }
+
+.score-circle {
+  width: 200px;
+  height: 200px;
+  position: relative;
+}
+
+.circular-chart {
+  display: block;
+  margin: 0 auto;
+  max-width: 80%;
+  max-height: 250px;
+}
+
+.circle-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.05);
+  stroke-width: 2.5;
+}
+
+.circle {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke-dasharray 1.5s ease-out;
+}
+
+.circular-chart.teal .circle {
+  stroke: var(--accent-teal);
+  filter: drop-shadow(0 0 8px rgba(0, 242, 254, 0.5));
+}
+
+.percentage {
+  fill: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 8px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+
+/* AI Assistant Chat */
+.ai-assistant {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem;
+}
+
+.ai-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: var(--glass-border);
+}
+
+.ai-header h2 { font-size: 1.25rem; }
+
+.ai-chat-mock {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.chat-bubble {
+  padding: 1rem;
+  border-radius: 12px;
+  max-width: 85%;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.chat-bubble.ai {
+  background: rgba(0, 242, 254, 0.1);
+  border: 1px solid rgba(0, 242, 254, 0.2);
+  align-self: flex-start;
+  border-top-left-radius: 4px;
+}
+
+.chat-bubble.user {
+  background: rgba(139, 92, 246, 0.15);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  align-self: flex-end;
+  border-top-right-radius: 4px;
+}
+
+.chat-bubble.processing {
+  color: var(--accent-teal);
+  font-style: italic;
+  animation: pulse 1.5s infinite;
+}
+
+.ai-input {
+  display: flex;
+  gap: 0.5rem;
+  background: rgba(0,0,0,0.3);
+  padding: 0.5rem;
+  border-radius: 50px;
+  border: var(--glass-border);
+}
+
+.ai-input input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: white;
+  padding: 0.5rem 1rem;
+  outline: none;
+}
+
+.ai-input .upload-btn {
+  background: var(--accent-purple);
+  color: white;
+  border: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.ai-input .upload-btn:hover { background: var(--accent-pink); }
+
+/* Medications Sidebar */
+.meds-section {
+  padding: 1.5rem;
+}
+
+.meds-section h2 {
+  font-size: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.med-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.med-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: rgba(255,255,255,0.03);
+  border-radius: 12px;
+  border: var(--glass-border);
+}
+
+.med-item.taken { border-left: 4px solid var(--status-normal); }
+.med-item.pending { border-left: 4px solid var(--status-warning); }
+
+.med-details h4 { font-size: 1rem; margin-bottom: 0.25rem; }
+.med-details span { font-size: 0.8rem; color: var(--text-secondary); }
+
+.med-item .status {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+
+.med-item.taken .status { background: rgba(16, 185, 129, 0.1); color: var(--status-normal); }
+.med-item.pending .status { background: rgba(245, 158, 11, 0.1); color: var(--status-warning); }
+
+/* Additional styles for Mental Wellness & Voice Assistant */
+.voice-btn {
+  margin-left: auto;
+  background: rgba(0, 242, 254, 0.1);
+  color: var(--accent-teal);
+  border: 1px solid rgba(0, 242, 254, 0.3);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.voice-btn:hover {
+  background: var(--accent-teal);
+  color: #000;
+  box-shadow: var(--glow-teal);
+}
+
+.right-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.mb-4 {
+  margin-bottom: 1rem;
+}
+
+.wellness-section {
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.wellness-section h2 {
+  font-size: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.mood-tracker {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1rem;
+  background: rgba(0,0,0,0.2);
+  padding: 0.5rem;
+  border-radius: 50px;
+}
+
+.mood-btn {
+  background: transparent;
+  border: none;
+  font-size: 1.5rem;
+  padding: 0.5rem;
+  cursor: pointer;
+  border-radius: 50%;
+  transition: transform 0.2s, background 0.2s;
+}
+
+.mood-btn:hover {
+  transform: scale(1.2);
+}
+
+.mood-btn.active {
+  background: rgba(255,255,255,0.1);
+  transform: scale(1.1);
+  box-shadow: 0 0 10px rgba(255,255,255,0.1);
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 768px) {
+  .dashboard-content {
+    margin-left: 0;
+    padding: 1.5rem;
+  }
+  .vitals-section {
+    flex-direction: column;
+  }
+}
