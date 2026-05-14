@@ -27,6 +27,8 @@ app.get('/api/vitals/:patientId', (req, res) => {
 
 app.post('/api/ai/chat', (req, res) => {
   const { message } = req.body;
+  console.log(`Received AI chat request: "${message}"`);
+  
   // Simple rule-based AI mock response
   let reply = "I'm analyzing your request.";
   

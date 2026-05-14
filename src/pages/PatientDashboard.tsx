@@ -1,7 +1,7 @@
 import { createSignal, onMount, For } from 'solid-js';
 import type { Component } from 'solid-js';
 import { io } from 'socket.io-client';
-import { Activity, Pill, Bot, FileText, PhoneCall, AlertTriangle, User } from 'lucide-solid';
+import { Activity, Pill, Bot, FileText, PhoneCall, AlertTriangle, User, Send } from 'lucide-solid';
 import Sidebar from '../components/Sidebar';
 import './Dashboard.css'; // Shared dashboard CSS
 
@@ -40,7 +40,7 @@ const PatientDashboard: Component = () => {
     if (!inputText().trim()) return;
     
     const userMsg = inputText();
-    setChatHistory([...chatHistory(), { role: 'user', text: userMsg }]);
+    setChatHistory(prev => [...prev, { role: 'user', text: userMsg }]);
     setInputText("");
     setIsProcessing(true);
 
@@ -157,12 +157,14 @@ const PatientDashboard: Component = () => {
               <div class="ai-input">
                 <input 
                   type="text" 
-                  placeholder="Ask about your health or upload a prescription..." 
+                  placeholder="Ask about your health or describe symptoms..." 
                   value={inputText()}
-                  onInput={(e) => setInputText(e.target.value)}
+                  onInput={(e) => setInputText(e.currentTarget.value)}
                   onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
                 />
-                <button class="upload-btn" onClick={sendMessage}><FileText size={18} /></button>
+                <button class="upload-btn" onClick={sendMessage} title="Send Message">
+                  <Send size={18} />
+                </button>
               </div>
             </div>
           </div>
