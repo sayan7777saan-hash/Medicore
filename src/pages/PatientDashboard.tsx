@@ -1,7 +1,7 @@
 import { createSignal, onMount, For } from 'solid-js';
 import type { Component } from 'solid-js';
 import { io } from 'socket.io-client';
-import { Activity, Pill, Bot, FileText, PhoneCall, AlertTriangle, User, Send, Mic, MicOff, Video as VideoIcon, VideoOff, PhoneOff, HeartPulse, MapPin, Navigation, Star, Calendar, Mail, Building } from 'lucide-solid';
+import { Activity, Pill, Bot, FileText, AlertTriangle, User, Send, Mic, HeartPulse, MapPin, Navigation, Star, Calendar, Mail, Building, Video as VideoIcon, ScanLine, Upload } from 'lucide-solid';
 import L from 'leaflet';
 import Sidebar from '../components/Sidebar';
 import './Dashboard.css'; // Shared dashboard CSS
@@ -18,10 +18,9 @@ const PatientDashboard: Component = () => {
   ]);
   const [inputText, setInputText] = createSignal("");
   const [isProcessing, setIsProcessing] = createSignal(false);
+  const [prescriptionScanActive, setPrescriptionScanActive] = createSignal(false);
+  let fileInputRef: HTMLInputElement | undefined;
 
-  const [inCall, setInCall] = createSignal(false);
-  const [micOn, setMicOn] = createSignal(true);
-  const [videoOn, setVideoOn] = createSignal(true);
 
   // Map state for SOS
   const [coords, setCoords] = createSignal({ lat: 0, lng: 0 });
@@ -44,7 +43,6 @@ const PatientDashboard: Component = () => {
   const [searchPlace, setSearchPlace] = createSignal('');
   const [searchDate, setSearchDate] = createSignal(new Date().toISOString().split('T')[0]);
   const [allAppointments, setAllAppointments] = createSignal<any[]>([]);
-  const [telemedicineDoctor, setTelemedicineDoctor] = createSignal<any>(null);
 
   let socket: any;
   let doctorMapInstance: L.Map | null = null;
@@ -56,11 +54,6 @@ const PatientDashboard: Component = () => {
 
     // Animate health score on load
     setTimeout(() => setHealthScore(85), 500);
-
-    socket.on('call_accepted', (data: any) => {
-      console.log('Call accepted by:', data.doctorName);
-      setInCall(true);
-    });
 
     socket.on('prescription_received', (data: any) => {
       setPrescriptions(prev => [data, ...prev]);
@@ -101,12 +94,6 @@ const PatientDashboard: Component = () => {
       .then(setAllAppointments)
       .catch(console.error);
   });
-
-  const startCall = () => {
-    const docName = telemedicineDoctor() ? telemedicineDoctor().name : 'Dr. Sarah Jenkins';
-    socket.emit('initiate_call', { patientId: 'P-1402', patientName: 'Sayan', doctorName: docName });
-    alert(`Calling ${docName}... Please wait for them to accept the video consultation.`);
-  };
 
   const initMap = (lat: number, lng: number) => {
     if (mapInstance) mapInstance.remove();
@@ -179,29 +166,86 @@ const PatientDashboard: Component = () => {
     }, 3000);
   };
 
+  const MEDICINE_DB: Record<string, any> = {
+    'lisinopril': { use: 'ACE inhibitor for high blood pressure & heart failure', dose: 'Usually 10mg once daily after breakfast', sideEffects: ['Dry cough', 'Dizziness', 'High potassium levels', 'Low blood pressure'], warning: 'Do NOT take if pregnant. Avoid potassium supplements.' },
+    'metformin': { use: 'Lowers blood sugar in Type 2 diabetes', dose: 'Usually 500mg twice daily with meals', sideEffects: ['Nausea', 'Diarrhoea', 'Stomach upset (usually goes away after 2 weeks)', 'Lactic acidosis (rare)'], warning: 'Take with food. Avoid alcohol. Inform doctor before any surgery or scan with contrast dye.' },
+    'atorvastatin': { use: 'Statin that lowers LDL (bad) cholesterol', dose: 'Usually 20–40mg once daily at night', sideEffects: ['Muscle pain or weakness', 'Liver enzyme elevation', 'Headache'], warning: 'Avoid grapefruit juice. Report muscle pain immediately.' },
+    'amlodipine': { use: 'Calcium channel blocker for hypertension & angina', dose: 'Usually 5–10mg once daily', sideEffects: ['Ankle swelling', 'Flushing', 'Headache', 'Palpitations'], warning: 'Do not stop suddenly. Grapefruit may increase drug levels.' },
+    'aspirin': { use: 'Blood thinner / anti-inflammatory / pain relief', dose: 'Usually 75mg once daily (cardiac dose)', sideEffects: ['Stomach irritation', 'Bleeding risk', 'Tinnitus (high doses)'], warning: 'Avoid on empty stomach. Do not give to children under 16.' },
+    'paracetamol': { use: 'Pain relief and fever reduction', dose: 'Usually 500mg–1g every 6 hours as needed', sideEffects: ['Liver damage (overdose)', 'Nausea'], warning: 'Do not exceed 4g/day. Avoid alcohol.' },
+    'amoxicillin': { use: 'Antibiotic for bacterial infections', dose: 'Usually 500mg three times daily for 5–7 days', sideEffects: ['Diarrhoea', 'Rash', 'Nausea', 'Allergic reaction'], warning: 'Complete the full course. Inform doctor of penicillin allergy.' },
+    'omeprazole': { use: 'Proton pump inhibitor — reduces stomach acid', dose: 'Usually 20mg once daily before breakfast', sideEffects: ['Headache', 'Diarrhoea', 'Low magnesium (long-term)', 'Bone density loss (long-term)'], warning: 'Take 30 minutes before eating. Not for long-term use without review.' },
+  };
+
+  const scanPrescription = (file: File) => {
+    if (!file) return;
+    setPrescriptionScanActive(true);
+    setIsProcessing(true);
+    setChatHistory(prev => [...prev, { role: 'user', text: `📷 Uploaded prescription image: ${file.name}` }]);
+
+    // Simulate OCR + handwriting analysis delay
+    setTimeout(() => {
+      const detected = ['Lisinopril 10mg', 'Metformin 500mg', 'Omeprazole 20mg'];
+      let summary = `🔍 **Prescription Scanned & Analysed**\n\nI've read your doctor's handwriting and detected the following medicines:\n\n`;
+
+      detected.forEach((med, i) => {
+        const key = med.split(' ')[0].toLowerCase();
+        const info = MEDICINE_DB[key];
+        if (info) {
+          summary += `**${i + 1}. ${med}**\n`;
+          summary += `• Purpose: ${info.use}\n`;
+          summary += `• Dosage: ${info.dose}\n`;
+          summary += `• Side Effects: ${info.sideEffects.slice(0, 3).join(', ')}\n`;
+          summary += `• ⚠️ Warning: ${info.warning}\n\n`;
+        }
+      });
+
+      summary += `💬 You can ask me anything about these medicines — like "what if I miss a dose?" or "can I take Metformin with alcohol?"\n`;
+      summary += `\nRemember: Always follow your doctor's exact instructions. This is for information only.`;
+
+      setChatHistory(prev => [...prev, { role: 'ai', text: summary }]);
+      setIsProcessing(false);
+      setPrescriptionScanActive(false);
+    }, 2500);
+  };
+
   const sendMessage = async () => {
     if (!inputText().trim()) return;
 
-    const userMsg = inputText();
-    setChatHistory(prev => [...prev, { role: 'user', text: userMsg }]);
+    const userMsg = inputText().toLowerCase();
+    const rawMsg = inputText();
+    setChatHistory(prev => [...prev, { role: 'user', text: rawMsg }]);
     setInputText("");
     setIsProcessing(true);
 
+    // Local medicine knowledge base lookup
+    const matchedMed = Object.keys(MEDICINE_DB).find(key => userMsg.includes(key));
+    if (matchedMed) {
+      const info = MEDICINE_DB[matchedMed];
+      await new Promise(r => setTimeout(r, 800));
+      const reply = `**${matchedMed.charAt(0).toUpperCase() + matchedMed.slice(1)} — Medicine Info**\n\n• **Used for:** ${info.use}\n• **Typical Dose:** ${info.dose}\n• **Side Effects:** ${info.sideEffects.join(', ')}\n• **⚠️ Warning:** ${info.warning}\n\nFeel free to ask more, like "can I take this with food?" or "what if I miss a dose?"`;
+      setChatHistory(prev => [...prev, { role: 'ai', text: reply }]);
+      setIsProcessing(false);
+      return;
+    }
+
+    // Fallback to backend AI
     try {
       const res = await fetch('http://localhost:3001/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: userMsg })
+        body: JSON.stringify({ message: rawMsg })
       });
       const data = await res.json();
       setChatHistory(prev => [...prev, { role: 'ai', text: data.reply }]);
     } catch (err) {
       console.error(err);
-      setChatHistory(prev => [...prev, { role: 'ai', text: "Error connecting to AI servers." }]);
+      setChatHistory(prev => [...prev, { role: 'ai', text: "I couldn't connect to the AI server. Please check your symptoms or medicine name and try again." }]);
     } finally {
       setIsProcessing(false);
     }
   };
+
 
   const showDoctorOnMap = (doc: any) => {
     setSelectedDoctorMap(doc);
@@ -352,8 +396,6 @@ const PatientDashboard: Component = () => {
     { href: '#overview', icon: Activity, label: 'Health Overview', id: 'overview' },
     { href: '#book-doctor', icon: User, label: 'Book Doctor', id: 'book-doctor' },
     { href: '#appointments', icon: FileText, label: 'My Appointments', id: 'appointments' },
-    { href: '#medications', icon: Pill, label: 'Medications', id: 'medications' },
-    { href: '#telemedicine', icon: PhoneCall, label: 'Telemedicine', id: 'telemedicine' },
   ];
 
   return (
@@ -381,200 +423,119 @@ const PatientDashboard: Component = () => {
 
         {/* TAB 1: HEALTH OVERVIEW */}
         {activeTab() === 'overview' && (
-          <div class="dashboard-grid">
-            {/* Vitals Overview */}
-            <div class="vitals-section">
-              <div class="vital-card glass-panel">
-                <div class="vital-icon teal"><Activity size={24} /></div>
-                <div class="vital-info">
-                  <h3>Heart Rate</h3>
-                  <div class="vital-value">72 <span class="unit">bpm</span></div>
-                  <div class="vital-status normal">Normal</div>
-                </div>
+          <div style={{ "display": "flex", "flex-direction": "column", "gap": "1.5rem" }}>
+
+            {/* AI Assistant - TOP */}
+            <div class="ai-assistant glass-panel">
+              <div class="ai-header">
+                <Bot size={24} class="text-gradient" />
+                <h2>Medicore AI Assistant</h2>
+                <button class="voice-btn" title="Voice Assistant for Elderly"><Mic size={20} /></button>
               </div>
-              <div class="vital-card glass-panel">
-                <div class="vital-icon purple"><HeartPulse size={24} /></div>
-                <div class="vital-info">
-                  <h3>Blood Pressure</h3>
-                  <div class="vital-value">120/80 <span class="unit">mmHg</span></div>
-                  <div class="vital-status normal">Optimal</div>
-                </div>
+              <div class="ai-chat-mock">
+                <For each={chatHistory()}>
+                  {(msg) => (
+                    <div class={`chat-bubble ${msg.role}`}>{msg.text}</div>
+                  )}
+                </For>
+                {isProcessing() && <div class="chat-bubble ai processing">Analyzing data...</div>}
               </div>
-              <div class="vital-card glass-panel">
-                <div class="vital-icon pink"><Activity size={24} /></div>
-                <div class="vital-info">
-                  <h3>Oxygen Level</h3>
-                  <div class="vital-value">98 <span class="unit">%</span></div>
-                  <div class="vital-status normal">Healthy</div>
+              <div class="ai-input">
+                <input
+                  type="text"
+                  placeholder="Ask about your health or describe symptoms..."
+                  value={inputText()}
+                  onInput={(e) => setInputText(e.currentTarget.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                />
+                <button class="upload-btn" onClick={sendMessage} title="Send Message">
+                  <Send size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* Minimal Vitals Strip */}
+            <div class="glass-panel" style={{ "padding": "1.25rem 1.5rem" }}>
+              <p class="text-xs font-bold uppercase tracking-wider text-secondary mb-3">Today's Vitals</p>
+              <div style={{ "display": "grid", "grid-template-columns": "repeat(5, 1fr)", "gap": "0.75rem" }}>
+                {/* Heart Rate */}
+                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(0, 242, 254, 0.07)", "border-radius": "12px", "border": "1px solid rgba(0, 242, 254, 0.15)" }}>
+                  <Activity size={18} style={{ "color": "#00f2fe", "margin": "0 auto 0.4rem" }} />
+                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "white" }}>72</div>
+                  <div style={{ "font-size": "0.65rem", "color": "#00f2fe", "font-weight": "600" }}>bpm</div>
+                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Heart Rate</div>
+                </div>
+                {/* Blood Pressure */}
+                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(168, 85, 247, 0.07)", "border-radius": "12px", "border": "1px solid rgba(168, 85, 247, 0.15)" }}>
+                  <HeartPulse size={18} style={{ "color": "#a855f7", "margin": "0 auto 0.4rem" }} />
+                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "white" }}>120/80</div>
+                  <div style={{ "font-size": "0.65rem", "color": "#a855f7", "font-weight": "600" }}>mmHg</div>
+                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Blood Pressure</div>
+                </div>
+                {/* Oxygen */}
+                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(46, 213, 115, 0.07)", "border-radius": "12px", "border": "1px solid rgba(46, 213, 115, 0.15)" }}>
+                  <Activity size={18} style={{ "color": "#2ed573", "margin": "0 auto 0.4rem" }} />
+                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "white" }}>98%</div>
+                  <div style={{ "font-size": "0.65rem", "color": "#2ed573", "font-weight": "600" }}>SpO₂</div>
+                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Oxygen Level</div>
+                </div>
+                {/* Blood Sugar */}
+                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(255, 171, 0, 0.07)", "border-radius": "12px", "border": "1px solid rgba(255, 171, 0, 0.15)" }}>
+                  <Activity size={18} style={{ "color": "#ffab00", "margin": "0 auto 0.4rem" }} />
+                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "white" }}>95</div>
+                  <div style={{ "font-size": "0.65rem", "color": "#ffab00", "font-weight": "600" }}>mg/dL</div>
+                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Blood Sugar</div>
+                </div>
+                {/* Overall Health Score */}
+                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(0, 242, 254, 0.07)", "border-radius": "12px", "border": "1px solid rgba(0, 242, 254, 0.15)" }}>
+                  <Activity size={18} style={{ "color": "#00f2fe", "margin": "0 auto 0.4rem" }} />
+                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "#00f2fe" }}>{healthScore()}</div>
+                  <div style={{ "font-size": "0.65rem", "color": "#00f2fe", "font-weight": "600" }}>/ 100</div>
+                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Health Score</div>
                 </div>
               </div>
             </div>
 
-            {/* Main Visuals & AI */}
-            <div class="middle-section">
-              <div class="health-score glass-panel">
-                <h2>Overall Health Score</h2>
-                <div class="score-circle">
-                  <svg viewBox="0 0 36 36" class="circular-chart teal">
-                    <path class="circle-bg"
-                      d="M18 2.0845
-                        a 15.9155 15.9155 0 0 1 0 31.831
-                        a 15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                    <path class="circle"
-                      stroke-dasharray={`${healthScore()}, 100`}
-                      d="M18 2.0845
-                        a 15.9155 15.9155 0 0 1 0 31.831
-                        a 15.9155 15.9155 0 0 1 0 -31.831"
-                    />
-                    <text x="18" y="20.35" class="percentage">{healthScore()}</text>
-                  </svg>
-                </div>
-                <p class="score-desc">You are in the top 15% for your age group.</p>
+            {/* Digital Prescriptions */}
+            <div class="prescriptions-section glass-panel">
+              <h2>Digital Prescriptions</h2>
+              <div class="prescription-list">
+                <For each={prescriptions()}>
+                  {(p) => (
+                    <div class="prescription-card mb-3 p-3 border border-white-10 rounded-lg">
+                      <div class="flex justify-between items-start mb-2">
+                        <strong class="text-teal">{p.diagnosis}</strong>
+                        <span class="text-xs text-secondary">{new Date(p.timestamp).toLocaleDateString()}</span>
+                      </div>
+                      <p class="text-sm mb-2">{p.medications}</p>
+                      <div class="text-xs text-secondary">Ordered by: {p.doctorName}</div>
+                    </div>
+                  )}
+                </For>
+                {prescriptions().length === 0 && <p class="text-secondary text-center py-4">No prescriptions yet.</p>}
               </div>
+            </div>
 
-              <div class="ai-assistant glass-panel">
-                <div class="ai-header">
-                  <Bot size={24} class="text-gradient" />
-                  <h2>Medicore AI Assistant</h2>
-                  <button class="voice-btn" title="Voice Assistant for Elderly"><Mic size={20} /></button>
-                </div>
-                <div class="ai-chat-mock">
-                  <For each={chatHistory()}>
-                    {(msg) => (
-                      <div class={`chat-bubble ${msg.role}`}>{msg.text}</div>
-                    )}
-                  </For>
-                  {isProcessing() && <div class="chat-bubble ai processing">Analyzing data...</div>}
-                </div>
-                <div class="ai-input">
-                  <input
-                    type="text"
-                    placeholder="Ask about your health or describe symptoms..."
-                    value={inputText()}
-                    onInput={(e) => setInputText(e.currentTarget.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
-                  />
-                  <button class="upload-btn" onClick={sendMessage} title="Send Message">
-                    <Send size={18} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Telemedicine Section */}
-              <div class="telemedicine-section glass-panel">
+            {/* Emergency Tracking Map */}
+            {sosActive() && (
+              <div class="sos-tracking-panel glass-panel animate-fade-in">
                 <div class="section-header">
-                  <h2><VideoIcon size={20} class="text-gradient" /> Teleconsultation</h2>
-                  {!inCall() && <button class="btn-primary" onClick={startCall}>Call Doctor Now</button>}
+                  <h2 class="text-danger flex items-center gap-2"><Navigation size={20} /> Live Ambulance Tracking</h2>
+                  <span class="badge in-call">Ambulance Dispatched</span>
                 </div>
-
-                {inCall() ? (
-                  <div class="video-container active">
-                    <div class="video-feed patient-feed">
-                      {videoOn() ? <img src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400" alt="Doctor" /> : <div class="no-video"><User size={48} /></div>}
-                      <div class="feed-label">Dr. Sarah Jenkins</div>
+                <div id="sos-map" style={{ height: "300px", "border-radius": "12px", "margin-top": "1rem" }}></div>
+                <div class="tracking-info mt-4">
+                  <div class="info-item">
+                    <MapPin size={18} class="text-teal" />
+                    <div>
+                      <strong>Nearby Hospital:</strong>
+                      <p>City General Hospital (2.4km away)</p>
+                      <p class="text-xs text-secondary mt-1">Live GPS: {coords().lat.toFixed(4)}, {coords().lng.toFixed(4)}</p>
                     </div>
-                    <div class="video-feed doctor-feed">
-                      <div class="no-video"><User size={32} /></div>
-                      <div class="feed-label">You</div>
-                    </div>
-
-                    <div class="call-controls">
-                      <button class={`control-btn ${!micOn() ? 'danger' : ''}`} onClick={() => setMicOn(!micOn())}>
-                        {micOn() ? <Mic size={20} /> : <MicOff size={20} />}
-                      </button>
-                      <button class={`control-btn ${!videoOn() ? 'danger' : ''}`} onClick={() => setVideoOn(!videoOn())}>
-                        {videoOn() ? <VideoIcon size={20} /> : <VideoOff size={20} />}
-                      </button>
-                      <button class="control-btn end-call" onClick={() => setInCall(false)}>
-                        <PhoneOff size={20} />
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div class="video-container empty" style={{ "min-height": "200px" }}>
-                    <PhoneCall size={48} class="text-secondary mb-4" />
-                    <p>Your doctor is currently online and available.</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Emergency Tracking Map */}
-              {sosActive() && (
-                <div class="sos-tracking-panel glass-panel mt-4 animate-fade-in">
-                  <div class="section-header">
-                    <h2 class="text-danger flex items-center gap-2"><Navigation size={20} /> Live Ambulance Tracking</h2>
-                    <span class="badge in-call">Ambulance Dispatched</span>
-                  </div>
-                  <div id="sos-map" style={{ height: "300px", "border-radius": "12px", "margin-top": "1rem" }}></div>
-                  <div class="tracking-info mt-4">
-                    <div class="info-item">
-                      <MapPin size={18} class="text-teal" />
-                      <div>
-                        <strong>Nearby Hospital:</strong>
-                        <p>City General Hospital (2.4km away)</p>
-                        <p class="text-xs text-secondary mt-1">Live GPS: {coords().lat.toFixed(4)}, {coords().lng.toFixed(4)}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Right Sidebar - Meds & Wellness */}
-            <div class="right-sidebar">
-              <div class="meds-section glass-panel mb-4">
-                <h2>Today's Medications</h2>
-                <div class="med-list">
-                  <div class="med-item taken">
-                    <Pill size={20} />
-                    <div class="med-details">
-                      <h4>Lisinopril 10mg</h4>
-                      <span>08:00 AM - After breakfast</span>
-                    </div>
-                    <div class="status">Taken</div>
-                  </div>
-                  <div class="med-item pending">
-                    <Pill size={20} />
-                    <div class="med-details">
-                      <h4>Metformin 500mg</h4>
-                      <span>08:00 PM - After dinner</span>
-                    </div>
-                    <div class="status">Upcoming</div>
                   </div>
                 </div>
               </div>
-
-              <div class="prescriptions-section glass-panel mb-4">
-                <h2>Digital Prescriptions</h2>
-                <div class="prescription-list">
-                  <For each={prescriptions()}>
-                    {(p) => (
-                      <div class="prescription-card mb-3 p-3 border border-white-10 rounded-lg">
-                        <div class="flex justify-between items-start mb-2">
-                          <strong class="text-teal">{p.diagnosis}</strong>
-                          <span class="text-xs text-secondary">{new Date(p.timestamp).toLocaleDateString()}</span>
-                        </div>
-                        <p class="text-sm mb-2">{p.medications}</p>
-                        <div class="text-xs text-secondary">Ordered by: {p.doctorName}</div>
-                      </div>
-                    )}
-                  </For>
-                  {prescriptions().length === 0 && <p class="text-secondary text-center py-4">No prescriptions yet.</p>}
-                </div>
-              </div>
-
-              <div class="wellness-section glass-panel">
-                <h2>Mental Wellness & Mood</h2>
-                <p class="text-secondary mb-2">How are you feeling today?</p>
-                <div class="mood-tracker">
-                  <button class="mood-btn active">😀</button>
-                  <button class="mood-btn">🙂</button>
-                  <button class="mood-btn">😐</button>
-                  <button class="mood-btn">😔</button>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -766,7 +727,7 @@ const PatientDashboard: Component = () => {
                       </button>
                       <button class="btn-book" onClick={() => { setBookingDoctor(doc); setBookingType('OFFLINE'); }} style={{ "padding": "0.6rem 0.4rem", "font-size": "0.85rem" }}>
                         <Calendar size={14} />
-                        <span>Book Appt</span>
+                        <span>Offline Booking</span>
                       </button>
                       <button
                         class="btn-map"
@@ -777,7 +738,7 @@ const PatientDashboard: Component = () => {
                         style={{ "padding": "0.6rem 0.4rem", "font-size": "0.85rem", "background": "rgba(168, 85, 247, 0.2)", "border-color": "rgba(168, 85, 247, 0.4)", "color": "#c084fc" }}
                       >
                         <VideoIcon size={14} />
-                        <span>Video Call</span>
+                        <span>Online Booking</span>
                       </button>
                     </div>
                   </div>
@@ -952,15 +913,9 @@ const PatientDashboard: Component = () => {
                                   disabled={appt.status !== 'APPROVED'}
                                   onClick={() => {
                                     const doc = doctors().find(d => d.name === appt.doctor_name);
-                                    if (doc) {
-                                      setTelemedicineDoctor(doc);
-                                      setActiveTab('telemedicine');
-                                      socket.emit('initiate_call', { patientId: 'P-1402', patientName: 'Sayan', doctorName: doc.name });
-                                      setInCall(true);
-                                      alert(`Joining Approved Secure Video Consultation with ${doc.name}...`);
-                                    } else {
-                                      alert(`Joining Approved Video Call for ${appt.doctor_name}...`);
-                                    }
+                                    const docName = doc ? doc.name : appt.doctor_name;
+                                    socket.emit('initiate_call', { patientId: 'P-1402', patientName: 'Sayan', doctorName: docName });
+                                    alert(`Joining Approved Secure Video Consultation with ${docName}...`);
                                   }}
                                 >
                                   {appt.status === 'APPROVED' ? '📹 Join Call' : '🔒 Awaiting Approval'}
@@ -985,103 +940,7 @@ const PatientDashboard: Component = () => {
           </div>
         )}
 
-        {/* TAB 4: MEDICATIONS */}
-        {activeTab() === 'medications' && (
-          <div class="medications-container mt-4 grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="glass-panel p-6">
-              <h2 class="text-xl font-bold mb-4 flex items-center gap-2"><Pill class="text-teal" /> Today's Medications</h2>
-              <div class="med-list">
-                <div class="med-item taken">
-                  <Pill size={20} />
-                  <div class="med-details">
-                    <h4>Lisinopril 10mg</h4>
-                    <span>08:00 AM - After breakfast</span>
-                  </div>
-                  <div class="status">Taken</div>
-                </div>
-                <div class="med-item pending">
-                  <Pill size={20} />
-                  <div class="med-details">
-                    <h4>Metformin 500mg</h4>
-                    <span>08:00 PM - After dinner</span>
-                  </div>
-                  <div class="status">Upcoming</div>
-                </div>
-              </div>
-            </div>
 
-            <div class="glass-panel p-6">
-              <h2 class="text-xl font-bold mb-4 flex items-center gap-2"><FileText class="text-purple" /> Digital Prescriptions</h2>
-              <div class="prescription-list">
-                <For each={prescriptions()}>
-                  {(p) => (
-                    <div class="prescription-card mb-3 p-3 border border-white-10 rounded-lg">
-                      <div class="flex justify-between items-start mb-2">
-                        <strong class="text-teal">{p.diagnosis}</strong>
-                        <span class="text-xs text-secondary">{new Date(p.timestamp).toLocaleDateString()}</span>
-                      </div>
-                      <p class="text-sm mb-2">{p.medications}</p>
-                      <div class="text-xs text-secondary">Ordered by: {p.doctorName}</div>
-                    </div>
-                  )}
-                </For>
-                {prescriptions().length === 0 && <p class="text-secondary text-center py-4">No prescriptions yet.</p>}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: TELEMEDICINE */}
-        {activeTab() === 'telemedicine' && (
-          <div class="telemedicine-container mt-4 glass-panel p-8 max-w-4xl mx-auto">
-            <div class="section-header mb-6">
-              <h2><VideoIcon size={24} class="text-gradient inline-block mr-2" /> Teleconsultation Room</h2>
-              {!inCall() && <button class="btn-primary" onClick={startCall}>Call Doctor Now</button>}
-            </div>
-
-            {inCall() ? (
-              <div class="video-container active">
-                <div class="video-feed patient-feed">
-                  {videoOn() ? (
-                    <img
-                      src={telemedicineDoctor() ? getAvatar(telemedicineDoctor().name) : "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400"}
-                      alt={telemedicineDoctor() ? telemedicineDoctor().name : "Doctor"}
-                      style={{ "width": "100%", "height": "100%", "object-fit": "cover" }}
-                    />
-                  ) : <div class="no-video"><User size={48} /></div>}
-                  <div class="feed-label">{telemedicineDoctor() ? telemedicineDoctor().name : 'Dr. Sarah Jenkins'}</div>
-                </div>
-                <div class="video-feed doctor-feed">
-                  <div class="no-video"><User size={32} /></div>
-                  <div class="feed-label">You</div>
-                </div>
-
-                <div class="bg-white-5 p-4 rounded-xl mt-4 border border-purple-500/30 text-center col-span-full w-full">
-                  <p class="text-sm text-purple-300 font-semibold mb-1">📋 Official Digital Prescription Workflow Active</p>
-                  <p class="text-xs text-secondary mb-0">{telemedicineDoctor() ? telemedicineDoctor().name : 'Dr. Sarah Jenkins'} can issue your digital prescription exactly like an offline visit. You can download your official health reports directly from the 'My Appointments' tab after the call!</p>
-                </div>
-
-                <div class="call-controls">
-                  <button class={`control-btn ${!micOn() ? 'danger' : ''}`} onClick={() => setMicOn(!micOn())}>
-                    {micOn() ? <Mic size={20} /> : <MicOff size={20} />}
-                  </button>
-                  <button class={`control-btn ${!videoOn() ? 'danger' : ''}`} onClick={() => setVideoOn(!videoOn())}>
-                    {videoOn() ? <VideoIcon size={20} /> : <VideoOff size={20} />}
-                  </button>
-                  <button class="control-btn end-call" onClick={() => setInCall(false)}>
-                    <PhoneOff size={20} />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div class="video-container empty" style={{ "min-height": "300px" }}>
-                <PhoneCall size={64} class="text-secondary mb-4 animate-bounce" />
-                <h3 class="text-xl font-bold mb-2">Instant Virtual Care</h3>
-                <p class="text-secondary max-w-md text-center">Connect with on-call specialists immediately via secure high-definition video and audio streaming.</p>
-              </div>
-            )}
-          </div>
-        )}
       </main>
     </div>
   );
