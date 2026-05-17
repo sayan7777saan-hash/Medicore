@@ -8,8 +8,8 @@ const Landing: Component = () => {
     <div class="landing-container">
       <div class="landing-header">
         <HeartPulse size={48} color="var(--accent-teal)" class="pulse-icon" />
-        <h1 class="text-gradient">AegisHealth AI</h1>
-        <p class="subtitle">Smart Healthcare Remote Monitoring</p>
+        <h1 class="text-gradient">Medicore</h1>
+        <p class="subtitle">Smart Healthcare app</p>
       </div>
 
       <div class="role-grid">

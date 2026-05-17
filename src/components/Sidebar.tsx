@@ -7,11 +7,14 @@ interface NavItem {
   href: string;
   icon: any; // Lucide component
   label: string;
+  id?: string;
 }
 
 interface SidebarProps {
   role: 'patient' | 'doctor' | 'admin';
   navItems: NavItem[];
+  activeId?: string;
+  onSelect?: (id: string) => void;
 }
 
 const Sidebar: Component<SidebarProps> = (props) => {
@@ -21,7 +24,7 @@ const Sidebar: Component<SidebarProps> = (props) => {
     <aside class="sidebar glass-panel">
       <div class="sidebar-header">
         <HeartPulse size={32} class="logo-icon text-gradient" />
-        <h2>Aegis<span class="text-gradient">Health</span></h2>
+        <h2>Medi<span class="text-gradient">core</span></h2>
       </div>
 
       <div class="role-badge">
@@ -30,12 +33,21 @@ const Sidebar: Component<SidebarProps> = (props) => {
 
       <nav class="sidebar-nav">
         {props.navItems.map((item) => {
-          const isActive = () => location.pathname === item.href;
+          const isActive = () => props.activeId ? props.activeId === item.id : location.pathname === item.href;
           return (
-            <A href={item.href} class={`nav-item ${isActive() ? 'active' : ''}`}>
+            <a 
+              href={item.href} 
+              class={`nav-item ${isActive() ? 'active' : ''}`}
+              onClick={(e) => {
+                if (props.onSelect && item.id) {
+                  e.preventDefault();
+                  props.onSelect(item.id);
+                }
+              }}
+            >
               <item.icon size={20} />
               <span>{item.label}</span>
-            </A>
+            </a>
           );
         })}
       </nav>
