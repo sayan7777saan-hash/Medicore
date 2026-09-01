@@ -86,21 +86,31 @@ app.get('/api/prescriptions/:patientId', (req, res) => {
 });
 
 app.post('/api/prescriptions', (req, res) => {
-  const { patientId, doctorName, diagnosis, medications } = req.body;
-  db.run('INSERT INTO prescriptions (patient_id, doctor_name, diagnosis, medications) VALUES (?, ?, ?, ?)',
-    [patientId, doctorName, diagnosis, medications], function (err) {
+  const { patientId, doctorName, diagnosis, medications, instructions } = req.body;
+  const pId = patientId || 'P-1402';
+  const docName = doctorName || 'Dr. Sarah Jenkins';
+  const diag = diagnosis || 'Routine Checkup';
+  const inst = instructions || diag;
+
+  db.run('INSERT INTO prescriptions (patient_id, doctor_name, diagnosis, medications, instructions) VALUES (?, ?, ?, ?, ?)',
+    [pId, docName, diag, medications, inst], function (err) {
       if (err) return res.status(500).json({ error: err.message });
 
-      // Notify patient via socket
-      io.to('patient').emit('prescription_received', {
+      const newRx = {
         id: this.lastID,
-        doctorName,
-        diagnosis,
+        patient_id: pId,
+        doctor_name: docName,
+        doctorName: docName,
+        diagnosis: diag,
         medications,
+        instructions: inst,
         timestamp: new Date().toISOString()
-      });
+      };
 
-      res.json({ success: true, id: this.lastID });
+      // Notify patient via socket
+      io.to('patient').emit('prescription_received', newRx);
+
+      res.json({ success: true, prescription: newRx, id: this.lastID });
     });
 });
 
@@ -275,34 +285,6 @@ app.post('/api/admin/appointments/:id/status', (req, res) => {
     });
 
     res.json({ success: true, status });
-  });
-});
-
-app.post('/api/prescriptions', (req, res) => {
-  const { patientId, doctorName, medications, instructions, diagnosis } = req.body;
-  const finalInstructions = diagnosis || instructions || 'Routine Checkup';
-  db.run('INSERT INTO prescriptions (patient_id, doctor_name, medications, instructions) VALUES (?, ?, ?, ?)',
-    [patientId || 'P-1402', doctorName || 'Dr. Sarah Jenkins', medications, finalInstructions], function(err) {
-      if (err) return res.status(500).json({ error: err.message });
-      
-      const newRx = {
-        id: this.lastID,
-        patient_id: patientId || 'P-1402',
-        doctor_name: doctorName || 'Dr. Sarah Jenkins',
-        medications,
-        instructions: finalInstructions,
-        timestamp: new Date().toISOString()
-      };
-      
-      io.to('patient').emit('prescription_received', newRx);
-      res.json({ success: true, prescription: newRx });
-    });
-});
-
-app.get('/api/prescriptions/:patientId', (req, res) => {
-  db.all('SELECT * FROM prescriptions WHERE patient_id = ? ORDER BY timestamp DESC', [req.params.patientId], (err, rows) => {
-    if (err) res.status(500).json({ error: err.message });
-    else res.json(rows || []);
   });
 });
 

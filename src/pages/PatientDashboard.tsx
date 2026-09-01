@@ -12,6 +12,25 @@ const PatientDashboard: Component = () => {
   const [sosActive, setSosActive] = createSignal(false);
   const [healthScore, setHealthScore] = createSignal(0);
 
+  // BMI Calculator state
+  const [bmiWeight, setBmiWeight] = createSignal('');
+  const [bmiHeight, setBmiHeight] = createSignal('');
+  const [bmiResult, setBmiResult] = createSignal<{ value: number; category: string; color: string; bg: string } | null>(null);
+
+  const calculateBMI = () => {
+    const w = parseFloat(bmiWeight());
+    const h = parseFloat(bmiHeight()) / 100; // cm to m
+    if (!w || !h || h <= 0) return;
+    const bmi = w / (h * h);
+    const rounded = Math.round(bmi * 10) / 10;
+    let category = '', color = '', bg = '';
+    if (bmi < 18.5) { category = 'Underweight'; color = '#00bfff'; bg = 'rgba(0,191,255,0.12)'; }
+    else if (bmi < 25) { category = 'Normal Weight'; color = '#2ed573'; bg = 'rgba(46,213,115,0.12)'; }
+    else if (bmi < 30) { category = 'Overweight'; color = '#ffab00'; bg = 'rgba(255,171,0,0.12)'; }
+    else { category = 'Obese'; color = '#ff4757'; bg = 'rgba(255,71,87,0.12)'; }
+    setBmiResult({ value: rounded, category, color, bg });
+  };
+
   // Chat state
   const [chatHistory, setChatHistory] = createSignal([
     { role: 'ai', text: "Hello John, I noticed you haven't uploaded your latest ECG report. Would you like to scan it now?" }
@@ -409,15 +428,25 @@ const PatientDashboard: Component = () => {
             <p class="text-secondary">Your daily health summary & portal access</p>
           </div>
 
-          <div class="sos-container">
-            <button
-              class={`sos-circle-btn ${sosActive() ? 'active' : ''}`}
-              onClick={triggerSOS}
-              title="Connect instantly to nearest hospital & notify family"
-            >
-              <AlertTriangle size={28} />
-              <span>SOS</span>
-            </button>
+          <div style={{ "display": "flex", "align-items": "center", "gap": "1.25rem" }}>
+            <div style={{ "padding": "0.4rem 1rem", "display": "flex", "align-items": "center", "gap": "0.6rem", "border-radius": "12px", "border": "1px solid rgba(46,213,115,0.3)", "background": "rgba(46,213,115,0.08)", "backdrop-filter": "blur(10px)" }}>
+              <HeartPulse size={22} style={{ "color": "#2ed573" }} />
+              <div>
+                <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.6)", "text-transform": "uppercase", "letter-spacing": "0.05em", "font-weight": "700" }}>Health Score</div>
+                <div style={{ "font-size": "1.1rem", "font-weight": "800", "color": "#2ed573", "line-height": "1.1" }}>{healthScore()}%</div>
+              </div>
+            </div>
+
+            <div class="sos-container">
+              <button
+                class={`sos-circle-btn ${sosActive() ? 'active' : ''}`}
+                onClick={triggerSOS}
+                title="Connect instantly to nearest hospital & notify family"
+              >
+                <AlertTriangle size={28} />
+                <span>SOS</span>
+              </button>
+            </div>
           </div>
         </header>
 
@@ -438,9 +467,49 @@ const PatientDashboard: Component = () => {
                     <div class={`chat-bubble ${msg.role}`}>{msg.text}</div>
                   )}
                 </For>
-                {isProcessing() && <div class="chat-bubble ai processing">Analyzing data...</div>}
+                {prescriptionScanActive() && (
+                  <div class="chat-bubble ai processing" style={{ "display": "flex", "align-items": "center", "gap": "0.5rem" }}>
+                    <ScanLine size={18} class="animate-pulse" style={{ "animation": "pulse 1.5s infinite" }} />
+                    <span>OCR Handwriting Analysis in progress...</span>
+                  </div>
+                )}
+                {isProcessing() && !prescriptionScanActive() && (
+                  <div class="chat-bubble ai processing">Analyzing data...</div>
+                )}
               </div>
-              <div class="ai-input">
+              <div class="ai-input" style={{ "align-items": "center" }}>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  style={{ display: "none" }}
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.currentTarget.files?.[0];
+                    if (file) scanPrescription(file);
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef?.click()}
+                  title="Upload & Scan Prescription"
+                  style={{
+                    "background": "rgba(0, 242, 254, 0.1)",
+                    "color": "var(--accent-teal)",
+                    "border": "1px solid rgba(0, 242, 254, 0.3)",
+                    "width": "40px",
+                    "height": "40px",
+                    "border-radius": "50%",
+                    "display": "flex",
+                    "align-items": "center",
+                    "justify-content": "center",
+                    "cursor": "pointer",
+                    "transition": "all 0.3s",
+                    "margin-left": "0.25rem"
+                  }}
+                  class="scan-upload-btn"
+                >
+                  <Upload size={18} />
+                </button>
                 <input
                   type="text"
                   placeholder="Ask about your health or describe symptoms..."
@@ -454,46 +523,57 @@ const PatientDashboard: Component = () => {
               </div>
             </div>
 
-            {/* Minimal Vitals Strip */}
-            <div class="glass-panel" style={{ "padding": "1.25rem 1.5rem" }}>
-              <p class="text-xs font-bold uppercase tracking-wider text-secondary mb-3">Today's Vitals</p>
-              <div style={{ "display": "grid", "grid-template-columns": "repeat(5, 1fr)", "gap": "0.75rem" }}>
-                {/* Heart Rate */}
-                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(0, 242, 254, 0.07)", "border-radius": "12px", "border": "1px solid rgba(0, 242, 254, 0.15)" }}>
-                  <Activity size={18} style={{ "color": "#00f2fe", "margin": "0 auto 0.4rem" }} />
-                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "white" }}>72</div>
-                  <div style={{ "font-size": "0.65rem", "color": "#00f2fe", "font-weight": "600" }}>bpm</div>
-                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Heart Rate</div>
+            {/* BMI Calculator */}
+            <div class="glass-panel" style={{ "padding": "1.5rem 2rem" }}>
+              <p class="text-xs font-bold uppercase tracking-wider text-secondary mb-4" style={{ "letter-spacing": "0.1em" }}>BMI Calculator</p>
+              <div style={{ "display": "grid", "grid-template-columns": "1fr 1fr auto", "gap": "1rem", "align-items": "end" }}>
+                <div>
+                  <label style={{ "display": "block", "font-size": "0.75rem", "font-weight": "600", "color": "#00f2fe", "margin-bottom": "0.4rem", "text-transform": "uppercase", "letter-spacing": "0.05em" }}>Weight (kg)</label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 70"
+                    value={bmiWeight()}
+                    onInput={(e) => setBmiWeight(e.currentTarget.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && calculateBMI()}
+                    style={{ "width": "100%", "background": "rgba(0,0,0,0.5)", "border": "1px solid rgba(0,242,254,0.3)", "border-radius": "10px", "color": "white", "padding": "0.65rem 1rem", "font-size": "1rem", "box-sizing": "border-box", "outline": "none" }}
+                  />
                 </div>
-                {/* Blood Pressure */}
-                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(168, 85, 247, 0.07)", "border-radius": "12px", "border": "1px solid rgba(168, 85, 247, 0.15)" }}>
-                  <HeartPulse size={18} style={{ "color": "#a855f7", "margin": "0 auto 0.4rem" }} />
-                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "white" }}>120/80</div>
-                  <div style={{ "font-size": "0.65rem", "color": "#a855f7", "font-weight": "600" }}>mmHg</div>
-                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Blood Pressure</div>
+                <div>
+                  <label style={{ "display": "block", "font-size": "0.75rem", "font-weight": "600", "color": "#a855f7", "margin-bottom": "0.4rem", "text-transform": "uppercase", "letter-spacing": "0.05em" }}>Height (cm)</label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 175"
+                    value={bmiHeight()}
+                    onInput={(e) => setBmiHeight(e.currentTarget.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && calculateBMI()}
+                    style={{ "width": "100%", "background": "rgba(0,0,0,0.5)", "border": "1px solid rgba(168,85,247,0.3)", "border-radius": "10px", "color": "white", "padding": "0.65rem 1rem", "font-size": "1rem", "box-sizing": "border-box", "outline": "none" }}
+                  />
                 </div>
-                {/* Oxygen */}
-                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(46, 213, 115, 0.07)", "border-radius": "12px", "border": "1px solid rgba(46, 213, 115, 0.15)" }}>
-                  <Activity size={18} style={{ "color": "#2ed573", "margin": "0 auto 0.4rem" }} />
-                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "white" }}>98%</div>
-                  <div style={{ "font-size": "0.65rem", "color": "#2ed573", "font-weight": "600" }}>SpO₂</div>
-                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Oxygen Level</div>
-                </div>
-                {/* Blood Sugar */}
-                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(255, 171, 0, 0.07)", "border-radius": "12px", "border": "1px solid rgba(255, 171, 0, 0.15)" }}>
-                  <Activity size={18} style={{ "color": "#ffab00", "margin": "0 auto 0.4rem" }} />
-                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "white" }}>95</div>
-                  <div style={{ "font-size": "0.65rem", "color": "#ffab00", "font-weight": "600" }}>mg/dL</div>
-                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Blood Sugar</div>
-                </div>
-                {/* Overall Health Score */}
-                <div style={{ "text-align": "center", "padding": "0.75rem 0.5rem", "background": "rgba(0, 242, 254, 0.07)", "border-radius": "12px", "border": "1px solid rgba(0, 242, 254, 0.15)" }}>
-                  <Activity size={18} style={{ "color": "#00f2fe", "margin": "0 auto 0.4rem" }} />
-                  <div style={{ "font-size": "1.2rem", "font-weight": "700", "color": "#00f2fe" }}>{healthScore()}</div>
-                  <div style={{ "font-size": "0.65rem", "color": "#00f2fe", "font-weight": "600" }}>/ 100</div>
-                  <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.4)", "margin-top": "0.2rem" }}>Health Score</div>
-                </div>
+                <button
+                  onClick={calculateBMI}
+                  style={{ "background": "linear-gradient(135deg, #00f2fe 0%, #4facfe 100%)", "color": "#0d0f17", "border": "none", "border-radius": "10px", "padding": "0.65rem 1.5rem", "font-weight": "700", "font-size": "0.9rem", "cursor": "pointer", "white-space": "nowrap", "transition": "opacity 0.2s" }}
+                >
+                  Calculate
+                </button>
               </div>
+
+              {bmiResult() && (
+                <div style={{ "margin-top": "1.25rem", "padding": "1rem 1.25rem", "background": bmiResult()!.bg, "border": `1px solid ${bmiResult()!.color}40`, "border-radius": "12px", "display": "flex", "align-items": "center", "gap": "1.5rem" }}>
+                  <div style={{ "text-align": "center", "min-width": "64px" }}>
+                    <div style={{ "font-size": "2rem", "font-weight": "800", "color": bmiResult()!.color, "line-height": "1" }}>{bmiResult()!.value}</div>
+                    <div style={{ "font-size": "0.65rem", "color": "rgba(255,255,255,0.5)", "margin-top": "0.2rem" }}>BMI</div>
+                  </div>
+                  <div style={{ "flex": "1" }}>
+                    <div style={{ "font-size": "1rem", "font-weight": "700", "color": bmiResult()!.color, "margin-bottom": "0.5rem" }}>{bmiResult()!.category}</div>
+                    <div style={{ "width": "100%", "height": "6px", "background": "rgba(255,255,255,0.1)", "border-radius": "99px", "overflow": "hidden" }}>
+                      <div style={{ "height": "100%", "width": `${Math.min(((bmiResult()!.value - 10) / 30) * 100, 100)}%`, "background": bmiResult()!.color, "border-radius": "99px", "transition": "width 0.6s ease" }} />
+                    </div>
+                    <div style={{ "display": "flex", "justify-content": "space-between", "font-size": "0.6rem", "color": "rgba(255,255,255,0.35)", "margin-top": "0.3rem" }}>
+                      <span>Underweight &lt;18.5</span><span>Normal 18.5–24.9</span><span>Overweight 25–29.9</span><span>Obese ≥30</span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Digital Prescriptions */}
@@ -504,11 +584,14 @@ const PatientDashboard: Component = () => {
                   {(p) => (
                     <div class="prescription-card mb-3 p-3 border border-white-10 rounded-lg">
                       <div class="flex justify-between items-start mb-2">
-                        <strong class="text-teal">{p.diagnosis}</strong>
+                        <div class="flex items-center gap-2">
+                          <Pill size={16} class="text-teal" />
+                          <strong class="text-teal">{p.diagnosis || p.instructions || 'Routine Checkup'}</strong>
+                        </div>
                         <span class="text-xs text-secondary">{new Date(p.timestamp).toLocaleDateString()}</span>
                       </div>
                       <p class="text-sm mb-2">{p.medications}</p>
-                      <div class="text-xs text-secondary">Ordered by: {p.doctorName}</div>
+                      <div class="text-xs text-secondary">Ordered by: {p.doctor_name || p.doctorName || 'Doctor'}</div>
                     </div>
                   )}
                 </For>
@@ -745,6 +828,11 @@ const PatientDashboard: Component = () => {
                 );
               }}
               </For>
+              {filteredDoctors().length === 0 && (
+                <div class="text-center py-12 w-full col-span-full" style={{ "grid-column": "1 / -1" }}>
+                  <p class="text-secondary">No doctors found. Please ensure the backend server is running and your search filters are cleared.</p>
+                </div>
+              )}
             </div>
 
             {/* Doctor Map Overlay Modal */}
@@ -874,18 +962,19 @@ const PatientDashboard: Component = () => {
                           </td>
                           <td class="py-5 px-4 whitespace-nowrap">
                             {(() => {
-                              const rx = prescriptions().find(p => p.doctor_name === appt.doctor_name);
+                              const rx = prescriptions().find(p => (p.doctor_name || p.doctorName) === appt.doctor_name);
                               return rx ? (
                                 <button
                                   class="btn-map py-1.5 px-4 text-sm font-semibold text-teal"
                                   style={{ width: "auto", display: "inline-flex", "border-color": "rgba(0, 242, 254, 0.3)" }}
                                   onClick={() => {
-                                    const content = `=================================================\n          MEDICORE DIGITAL PRESCRIPTION          \n=================================================\nDoctor: ${rx.doctor_name}\nPatient ID: ${rx.patient_id}\nDate: ${new Date(rx.timestamp).toLocaleString()}\n-------------------------------------------------\nDiagnosis:\n${rx.instructions || 'Routine Checkup'}\n\nMedications & Dosage:\n${rx.medications}\n-------------------------------------------------\n* Electronically verified & secured by Medicore *`;
+                                    const docName = rx.doctor_name || rx.doctorName || appt.doctor_name;
+                                    const content = `=================================================\n          MEDICORE DIGITAL PRESCRIPTION          \n=================================================\nDoctor: ${docName}\nPatient ID: ${rx.patient_id || 'P-1402'}\nDate: ${new Date(rx.timestamp).toLocaleString()}\n-------------------------------------------------\nDiagnosis:\n${rx.diagnosis || rx.instructions || 'Routine Checkup'}\n\nMedications & Dosage:\n${rx.medications}\n-------------------------------------------------\n* Electronically verified & secured by Medicore *`;
                                     const blob = new Blob([content], { type: 'text/plain' });
                                     const url = URL.createObjectURL(blob);
                                     const a = document.createElement('a');
                                     a.href = url;
-                                    a.download = `Prescription_${rx.doctor_name.replace(/\s+/g, '_')}.txt`;
+                                    a.download = `Prescription_${docName.replace(/\s+/g, '_')}.txt`;
                                     a.click();
                                     URL.revokeObjectURL(url);
                                   }}

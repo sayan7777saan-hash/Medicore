@@ -1,5 +1,5 @@
 import { createContext, useContext, createSignal, JSX } from 'solid-js';
-import { translations, Lang } from './i18n/translations';
+import { translations, type Lang } from './i18n/translations';
 
 interface User {
   id: number;

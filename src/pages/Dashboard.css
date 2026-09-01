@@ -770,3 +770,8 @@
     flex-direction: column;
   }
 }
+
+.scan-upload-btn:hover {
+  background: rgba(0, 242, 254, 0.25) !important;
+  box-shadow: 0 0 10px rgba(0, 242, 254, 0.4);
+}

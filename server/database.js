@@ -31,6 +31,7 @@ const db = new sqlite3.Database(dbPath, (err) => {
       doctor_name TEXT,
       diagnosis TEXT,
       medications TEXT,
+      instructions TEXT,
       timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
 
@@ -149,15 +150,6 @@ const db = new sqlite3.Database(dbPath, (err) => {
       doctor_id INTEGER,
       patient_id TEXT,
       rating INTEGER,
-      timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
-    )`);
-
-    db.run(`CREATE TABLE IF NOT EXISTS prescriptions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      patient_id TEXT,
-      doctor_name TEXT,
-      medications TEXT,
-      instructions TEXT,
       timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
   }
