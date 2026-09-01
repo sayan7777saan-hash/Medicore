@@ -411,6 +411,10 @@ const PatientDashboard: Component = () => {
     return list;
   };
 
+  const topDoctors = () => {
+    return [...doctors()].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 6);
+  };
+
   const navItems = [
     { href: '#overview', icon: Activity, label: 'Health Overview', id: 'overview' },
     { href: '#book-doctor', icon: User, label: 'Book Doctor', id: 'book-doctor' },
@@ -574,6 +578,78 @@ const PatientDashboard: Component = () => {
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Top Rated Doctors & Specialists */}
+            <div class="glass-panel" style={{ "padding": "1.5rem 2rem" }}>
+              <div style={{ "display": "flex", "justify-content": "space-between", "align-items": "center", "margin-bottom": "1.25rem" }}>
+                <div>
+                  <h2 style={{ "font-size": "1.25rem", "font-weight": "800", "display": "flex", "align-items": "center", "gap": "0.5rem", "margin": "0", "color": "white" }}>
+                    <Star size={22} fill="#fbbf24" color="#fbbf24" />
+                    <span>Top Rated Doctors & Specialists</span>
+                  </h2>
+                  <p class="text-secondary text-xs mt-1" style={{ "margin-bottom": "0" }}>Verified specialists with patient ratings across leading hospitals</p>
+                </div>
+                <button
+                  onClick={() => setActiveTab('book-doctor')}
+                  style={{ "background": "rgba(0, 242, 254, 0.12)", "border": "1px solid rgba(0, 242, 254, 0.3)", "color": "#00f2fe", "padding": "0.5rem 1.25rem", "border-radius": "10px", "font-weight": "700", "font-size": "0.85rem", "cursor": "pointer", "transition": "all 0.2s" }}
+                >
+                  View All Doctors ({doctors().length}) →
+                </button>
+              </div>
+
+              <div style={{ "display": "grid", "grid-template-columns": "repeat(auto-fit, minmax(280px, 1fr))", "gap": "1.25rem" }}>
+                <For each={topDoctors()}>
+                  {(doc) => (
+                    <div style={{ "background": "rgba(255, 255, 255, 0.03)", "border": "1px solid rgba(255, 255, 255, 0.08)", "border-radius": "14px", "padding": "1.25rem", "display": "flex", "flex-direction": "column", "justify-content": "space-between", "transition": "all 0.3s ease" }}>
+                      <div>
+                        <div style={{ "display": "flex", "align-items": "center", "gap": "0.9rem", "margin-bottom": "0.85rem" }}>
+                          <img
+                            src={getAvatar(doc.name)}
+                            alt={doc.name}
+                            style={{ "width": "54px", "height": "54px", "border-radius": "50%", "object-fit": "cover", "border": "2px solid #00f2fe", "box-shadow": "0 0 10px rgba(0, 242, 254, 0.25)", "flex-shrink": "0" }}
+                          />
+                          <div style={{ "overflow": "hidden" }}>
+                            <h4 style={{ "font-size": "1rem", "font-weight": "700", "color": "white", "margin": "0 0 0.2rem 0", "white-space": "nowrap", "text-overflow": "ellipsis", "overflow": "hidden" }}>{doc.name}</h4>
+                            <span style={{ "display": "inline-block", "background": "rgba(168, 85, 247, 0.15)", "color": "#c084fc", "border": "1px solid rgba(168, 85, 247, 0.3)", "padding": "0.15rem 0.5rem", "border-radius": "6px", "font-size": "0.72rem", "font-weight": "600" }}>{doc.category}</span>
+                          </div>
+                        </div>
+
+                        <div style={{ "display": "flex", "align-items": "center", "justify-content": "space-between", "background": "rgba(0, 0, 0, 0.3)", "padding": "0.5rem 0.75rem", "border-radius": "8px", "margin-bottom": "0.85rem" }}>
+                          <div style={{ "display": "flex", "align-items": "center", "gap": "0.4rem" }}>
+                            <Star size={16} fill="#fbbf24" color="#fbbf24" />
+                            <span style={{ "font-weight": "800", "color": "#fbbf24", "font-size": "0.95rem" }}>{doc.rating}</span>
+                            <span style={{ "font-size": "0.72rem", "color": "rgba(255,255,255,0.5)" }}>/ 5.0</span>
+                          </div>
+                          <span style={{ "font-size": "0.7rem", "color": "#2ed573", "font-weight": "600", "background": "rgba(46, 213, 115, 0.12)", "padding": "0.15rem 0.4rem", "border-radius": "4px" }}>Verified</span>
+                        </div>
+
+                        <div style={{ "font-size": "0.8rem", "color": "rgba(255,255,255,0.7)", "display": "flex", "align-items": "center", "gap": "0.4rem", "margin-bottom": "1rem" }}>
+                          <Building size={14} style={{ "color": "#00f2fe", "flex-shrink": "0" }} />
+                          <span style={{ "white-space": "nowrap", "text-overflow": "ellipsis", "overflow": "hidden" }}>{doc.hospital}</span>
+                        </div>
+                      </div>
+
+                      <div style={{ "display": "grid", "grid-template-columns": "1fr 1fr", "gap": "0.5rem" }}>
+                        <button
+                          onClick={() => { setBookingDoctor(doc); setBookingType('OFFLINE'); }}
+                          style={{ "background": "linear-gradient(135deg, #00f2fe 0%, #4facfe 100%)", "color": "#0d0f17", "border": "none", "border-radius": "8px", "padding": "0.5rem", "font-weight": "700", "font-size": "0.8rem", "cursor": "pointer", "display": "flex", "align-items": "center", "justify-content": "center", "gap": "0.3rem" }}
+                        >
+                          <Calendar size={13} />
+                          <span>Book Visit</span>
+                        </button>
+                        <button
+                          onClick={() => showDoctorOnMap(doc)}
+                          style={{ "background": "rgba(255, 255, 255, 0.08)", "color": "white", "border": "1px solid rgba(255, 255, 255, 0.15)", "border-radius": "8px", "padding": "0.5rem", "font-weight": "600", "font-size": "0.8rem", "cursor": "pointer", "display": "flex", "align-items": "center", "justify-content": "center", "gap": "0.3rem" }}
+                        >
+                          <MapPin size={13} />
+                          <span>Location</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </For>
+              </div>
             </div>
 
             {/* Digital Prescriptions */}
